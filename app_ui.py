@@ -1,4 +1,5 @@
 import io
+import re
 import numpy as np
 from PIL import Image, ImageDraw
 import requests
@@ -100,17 +101,25 @@ def estimate_water_metrics(image: Image.Image) -> dict:
     rgb = image.convert("RGB").resize((256, 256))
     arr = np.asarray(rgb, dtype=np.float32)
 
-    # Water-like region heuristic: pixels that are not extreme white glare or solid black border
     brightness = np.mean(arr, axis=2) / 255.0
     water_mask = (brightness > 0.08) & (brightness < 0.96)
     water_coverage = float(np.mean(water_mask))
 
-    # Depth/volume heuristic based on visible water area & tonal depth
-    darkness = 1.0 - np.clip(np.mean(brightness[water_mask]) if np.any(water_mask) else np.mean(brightness), 0.0, 1.0)
+    darkness = 1.0 - np.clip(
+        np.mean(brightness[water_mask]) if np.any(water_mask) else np.mean(brightness),
+        0.0,
+        1.0,
+    )
     color_spread = float(np.std(arr, axis=2).mean() / 128.0)
 
-    estimated_liters = round(float(np.clip(5.0 + water_coverage * 180.0 + darkness * 120.0, 5.0, 500.0)), 1)
-    contamination_score = round(float(np.clip((darkness * 0.72 + color_spread * 0.28) * 100.0, 2.0, 99.0)), 1)
+    estimated_liters = round(
+        float(np.clip(5.0 + water_coverage * 180.0 + darkness * 120.0, 5.0, 500.0)),
+        1,
+    )
+    contamination_score = round(
+        float(np.clip((darkness * 0.72 + color_spread * 0.28) * 100.0, 2.0, 99.0)),
+        1,
+    )
 
     if contamination_score >= 65.0:
         tier = "High"
@@ -209,20 +218,76 @@ def build_filtration_diagram(steps: list[str], tier: str) -> Image.Image:
             arrow_top = y1 + 4
             arrow_bot = y1 + gap - 4
             draw.line([(mid_x, arrow_top), (mid_x, arrow_bot)], fill=accent, width=3)
-            draw.polygon([(mid_x - 7, arrow_bot - 6), (mid_x + 7, arrow_bot - 6), (mid_x, arrow_bot + 2)], fill=accent)
+            draw.polygon(
+                [(mid_x - 7, arrow_bot - 6), (mid_x + 7, arrow_bot - 6), (mid_x, arrow_bot + 2)],
+                fill=accent,
+            )
 
     return img
 
 
-def ask_gemini(prompt: str, language: str, context_summary: str) -> str:
-    api_key = st.secrets.get("GEMINI_API_KEY", "")
-    if not api_key:
-        return (
-            "GEMINI_API_KEY ntabwo irashyirwamo muri Streamlit Secrets. "
-            "Shyiramo GEMINI_API_KEY muri Settings -> Secrets kugira ngo ubone ibisubizo bya AI."
-        )
+def normalize_informal_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip())
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+
+def fallback_multilingual_reply(prompt: str, language: str, context_summary: str) -> str:
+    low = prompt.lower().strip()
+    cleaned = normalize_informal_text(prompt)
+    is_greeting = any(
+        w in low for w in ["amakuru", "muraho", "bite", "hi", "hello", "bonjour", "mambo", "habari", "salam"]
+    )
+
+    if language == "Kinyarwanda":
+        if is_greeting:
+            return (
+                f"Amakuru ni meza cyane! Ndi **SewageLens AI**, nakozwe na **{CONTRIBUTORS}**. "
+                f"Nshobora kugufasha gupima ingano y'amazi (~L), kureba udukoko n'imyanda dushobora kuba turimo (*E. coli*, *Vibrio cholerae*, *Salmonella*, *Giardia*, *Cryptosporidium*), "
+                f"kwerekana intambwe zo kuyungurura, no kugusubiza ikibazo cyose wambaza n'iyo amagambo yaba agoramye."
+            )
+        return (
+            f"Narabyumvise neza nubwo ubutumwa bwawe bwanditse mu buryo bwihuse (`\"{cleaned}\"`). "
+            f"Baza ikibazo cyose kijyanye n'amazi, kuyungurura, udukoko, isuku, cyangwa umushinga wacu ({CONTRIBUTORS}), cyangwa shyiramo ifoto y'amazi tuyisuzume. "
+            f"*(Isesengura rihari: {context_summary})*"
+        )
+    if language == "Français":
+        if is_greeting:
+            return (
+                f"Bonjour ! Je suis **SewageLens AI**, créé par **{CONTRIBUTORS}**. "
+                f"Je peux estimer le volume d'eau (~L), identifier les microbes et polluants potentiels, afficher les étapes de filtration et répondre à vos questions."
+            )
+        return (
+            f"J'ai bien compris votre message (\"{cleaned}\"). "
+            f"Posez votre question sur le traitement de l'eau, les microbes ou notre projet ({CONTRIBUTORS}), ou téléversez une image d'eau. "
+            f"*(Contexte : {context_summary})*"
+        )
+    if language == "Kiswahili":
+        if is_greeting:
+            return (
+                f"Habari! Mimi ni **SewageLens AI**, iliyoundwa na **{CONTRIBUTORS}**. "
+                f"Ninaweza kukadiria ujazo wa maji (~L), kutambua vijidudu na uchafu, kuonyesha hatua za kuchuja maji, na kujibu maswali yako."
+            )
+        return (
+            f"Nimeelewa ujumbe wako (\"{cleaned}\"). "
+            f"Uliza swali lolote kuhusu usafi wa maji, vijidudu, au mradi wetu ({CONTRIBUTORS}), au pakia picha ya maji. "
+            f"*(Muktadha: {context_summary})*"
+        )
+    if is_greeting:
+        return (
+            f"Hello! I am **SewageLens AI**, built by **{CONTRIBUTORS}**. "
+            f"I can estimate water volume (~L), identify potential microbes and contaminants, show ordered filtration steps, and answer questions across four languages."
+        )
+    return (
+        f"I understood your message (\"{cleaned}\"). "
+        f"Feel free to ask about water purification, microbes, our team ({CONTRIBUTORS}), or upload a water photo for analysis. "
+        f"*(Context: {context_summary})*"
+    )
+
+
+def ask_gemini(prompt: str, language: str, context_summary: str) -> str:
+    api_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+    if not api_key or not api_key.startswith("AIza"):
+        return fallback_multilingual_reply(prompt, language, context_summary)
+
     system_instruction = (
         f"You are SewageLens AI, a warm, clear, human-like assistant created by {CONTRIBUTORS}. "
         f"Always reply naturally in {language} (supporting Kinyarwanda, English, Français, and Kiswahili). "
@@ -233,22 +298,25 @@ def ask_gemini(prompt: str, language: str, context_summary: str) -> str:
 
     payload = {
         "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "contents": [{"role": "user", "parts": [{"text": normalize_informal_text(prompt)}]}],
     }
 
-    try:
-        resp = requests.post(url, json=payload, timeout=30)
-        resp.raise_for_status()
-        data = resp.json()
-        candidates = data.get("candidates", [])
-        if candidates:
-            parts = candidates[0].get("content", {}).get("parts", [])
-            texts = [p.get("text", "") for p in parts if "text" in p]
-            if texts:
-                return "\n".join(texts).strip()
-        return "Nta gisubizo cyabonetse ubu. Ongera ugerageze."
-    except Exception as exc:
-        return f"Habaye ikibazo mukuvugana na Gemini API: {exc}"
+    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        try:
+            resp = requests.post(url, json=payload, timeout=30)
+            resp.raise_for_status()
+            data = resp.json()
+            candidates = data.get("candidates", [])
+            if candidates:
+                parts = candidates[0].get("content", {}).get("parts", [])
+                texts = [p.get("text", "") for p in parts if "text" in p]
+                if texts:
+                    return "\n".join(texts).strip()
+        except Exception:
+            continue
+
+    return fallback_multilingual_reply(prompt, language, context_summary)
 
 
 if "messages" not in st.session_state:
