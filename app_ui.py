@@ -1,8 +1,8 @@
+import io
+import numpy as np
+from PIL import Image, ImageDraw
 import requests
 import streamlit as st
-
-CREATORS_NAME = "RWEMA JACKSON & HASHIMWE EL Able"
-BACKEND_URL = "http://127.0.0.1:8000"
 
 st.set_page_config(
     page_title="SewageLens AI",
@@ -10,357 +10,334 @@ st.set_page_config(
     layout="wide",
 )
 
-st.markdown(
-    """
-    <style>
-        .stApp {
-            background-color: #0f172a;
-            color: #f8fafc;
-        }
-        .header-box {
-            background: linear-gradient(135deg, #1e293b 0%, #0f766e 100%);
-            padding: 18px 22px;
-            border-radius: 14px;
-            border: 1px solid #334155;
-            margin-bottom: 16px;
-        }
-        .header-title {
-            font-size: 1.5rem;
-            font-weight: 700;
-            margin: 0;
-            color: #ffffff;
-        }
-        .header-sub {
-            font-size: 0.92rem;
-            color: #cbd5e1;
-            margin-top: 4px;
-        }
-        .metric-card {
-            background-color: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 12px;
-            padding: 12px 14px;
-            margin-bottom: 10px;
-        }
-        .metric-label {
-            font-size: 0.78rem;
-            color: #94a3b8;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-        }
-        .metric-value {
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: #5eead4;
-            margin-top: 2px;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+CONTRIBUTORS = "RWEMA JACKSON, HASHIMWE EL Able & NISHIMWE ELLA NADEGE"
+
+TRANSLATIONS = {
+    "Kinyarwanda": {
+        "title": "SewageLens AI",
+        "subtitle": "Gupima ingano y'amazi, gutahura udukoko n'imyanda, igishushanyo cyo kuyungurura, n'ikiganiro cy'indimi 4.",
+        "upload_label": "Shyiramo ifoto y'amazi (JPG, PNG)",
+        "analyze_btn": "Suzuma ifoto y'amazi",
+        "no_image": "Banza ushyiremo ifoto y'amazi mbere yo gusuzuma.",
+        "vol_header": "1. Gupima no kugereranya ingano y'amazi",
+        "est_vol": "Ingano y'amazi yagereranyijwe",
+        "vol_method": "Uko yabipimye",
+        "contam_header": "2. Urwego rw'umwanda, udukoko n'imyanda ishobora kuboneka",
+        "risk_label": "Urwego rw'umwanda",
+        "microbes_label": "Udukoko n'imyanda ishobora kuba irimo",
+        "diagram_header": "3. Igishushanyo n'ibisobanuro by'intambwe zo kuyungurura",
+        "diagram_caption": "Igishushanyo cy'intambwe zo kuyungurura amazi ku murongo",
+        "steps_header": "Ibisobanuro by'intambwe bikurikije urwego rw'umwanda",
+        "chat_header": "4. Ikiganiro na SewageLens AI (Kinyarwanda / English / Français / Kiswahili)",
+        "chat_placeholder": "Baza ikibazo cyose (n'iyo amagambo yaba agoramye)...",
+        "new_chat": "Chat Nshya",
+        "team_label": "Abateguye umushinga",
+    },
+    "English": {
+        "title": "SewageLens AI",
+        "subtitle": "Automatic water volume estimation, microbes & contaminants detection, filtration diagram, and 4-language chat.",
+        "upload_label": "Upload a water image (JPG, PNG)",
+        "analyze_btn": "Analyze Water Image",
+        "no_image": "Please upload a water image first.",
+        "vol_header": "1. Automatic Water Volume Estimation",
+        "est_vol": "Estimated Water Volume",
+        "vol_method": "How Volume Was Estimated",
+        "contam_header": "2. Contamination Level, Microbes & Contaminants",
+        "risk_label": "Contamination Level",
+        "microbes_label": "Potential Microbes & Contaminants",
+        "diagram_header": "3. Filtration Diagram & Ordered Purification Steps",
+        "diagram_caption": "Ordered water filtration flow diagram",
+        "steps_header": "Step-by-Step Explanations Based on Contamination Level",
+        "chat_header": "4. Human-like Multilingual Chat (Kinyarwanda / English / Français / Kiswahili)",
+        "chat_placeholder": "Ask any question (even with typos or informal phrasing)...",
+        "new_chat": "New Chat",
+        "team_label": "Project Contributors",
+    },
+    "Français": {
+        "title": "SewageLens AI",
+        "subtitle": "Estimation automatique du volume d'eau, détection des microbes et polluants, schéma de filtration et chat multilingue.",
+        "upload_label": "Téléversez une image d'eau (JPG, PNG)",
+        "analyze_btn": "Analyser l'image d'eau",
+        "no_image": "Veuillez d'abord téléverser une image d'eau.",
+        "vol_header": "1. Estimation automatique du volume d'eau",
+        "est_vol": "Volume d'eau estimé",
+        "vol_method": "Comment le volume a été estimé",
+        "contam_header": "2. Niveau de pollution, microbes et contaminants",
+        "risk_label": "Niveau de pollution",
+        "microbes_label": "Microbes et contaminants potentiels",
+        "diagram_header": "3. Schéma de filtration et étapes ordonnées",
+        "diagram_caption": "Schéma des étapes de filtration de l'eau",
+        "steps_header": "Explications selon le niveau de pollution",
+        "chat_header": "4. Chat multilingue naturel (Kinyarwanda / English / Français / Kiswahili)",
+        "chat_placeholder": "Posez n'importe quelle question (même avec fautes ou tournures informelles)...",
+        "new_chat": "Nouveau Chat",
+        "team_label": "Contributeurs du projet",
+    },
+    "Kiswahili": {
+        "title": "SewageLens AI",
+        "subtitle": "Makadirio ya ujazo wa maji, utambuzi wa vijidudu na uchafu, mchoro wa kuchuja maji, na mazungumzo ya lugha 4.",
+        "upload_label": "Pakia picha ya maji (JPG, PNG)",
+        "analyze_btn": "Chambua Picha ya Maji",
+        "no_image": "Tafadhali pakia picha ya maji kwanza.",
+        "vol_header": "1. Makadirio ya Ujazo wa Maji",
+        "est_vol": "Ujazo wa Maji Uliokadiriwa",
+        "vol_method": "Jinsi Ujazo Ulivyokadiriwa",
+        "contam_header": "2. Kiwango cha Uchafu, Vijidudu na Vichafuzi",
+        "risk_label": "Kiwango cha Uchafu",
+        "microbes_label": "Vijidudu na Vichafuzi Vinavyoweza Kuwepo",
+        "diagram_header": "3. Mchoro na Hatua za Kuchuja Maji",
+        "diagram_caption": "Mchoro wa hatua za kuchuja maji kwa mpangilio",
+        "steps_header": "Maelezo ya Hatua Kulingana na Kiwango cha Uchafu",
+        "chat_header": "4. Mazungumzo ya Lugha Nyingi (Kinyarwanda / English / Français / Kiswahili)",
+        "chat_placeholder": "Uliza swali lolote (hata lenye makosa ya uandishi)...",
+        "new_chat": "Chat Nshya",
+        "team_label": "Walioandaa Mradi",
+    },
+}
 
 
-def default_welcome(account_label: str) -> list[dict]:
-    return [
-        {
-            "role": "assistant",
-            "content": (
-                f"Welcome to **SewageLens AI**, co-developed by **{CREATORS_NAME}**. "
-                f"Active account: **`{account_label}`** (persistent analysis & chat history enabled). "
-                "Enter **any water volume (L)** and upload a **water image**, then click **Analyze Water** "
-                "to get contamination assessment and **complete end-to-end filtering steps**, "
-                "or ask about **safe water storage, reuse/irrigation, hygiene, and health protection**."
-            ),
-        }
-    ]
+def estimate_water_metrics(image: Image.Image) -> dict:
+    rgb = image.convert("RGB").resize((256, 256))
+    arr = np.asarray(rgb, dtype=np.float32)
 
+    # Water-like region heuristic: pixels that are not extreme white glare or solid black border
+    brightness = np.mean(arr, axis=2) / 255.0
+    water_mask = (brightness > 0.08) & (brightness < 0.96)
+    water_coverage = float(np.mean(water_mask))
 
-def local_water_fallback(question: str, vol_value: float) -> str:
-    q = (question or "").strip().lower()
-    vol = max(float(vol_value or 50.0), 0.1)
-    if any(k in q for k in ["store", "storage", "tank", "container", "algae", "lid"]):
-        return (
-            f"### Safe Water Storage for **{vol:g} L**:\n"
-            "1. Use clean, food-safe containers (such as food-grade HDPE tanks, clean jerrycans, or stainless steel).\n"
-            "2. Keep containers covered tightly and stored in a cool, shaded place away from direct sunlight.\n"
-            "3. Dispense hygienically using a tap or clean scoop rather than dipping unwashed hands."
-        )
-    if any(k in q for k in ["reuse", "irrigation", "farming", "rainwater", "save"]):
-        return (
-            f"### Water Reuse & Conservation for **{vol:g} L**:\n"
-            "1. Filtered/settled water can be directed toward agricultural irrigation, landscaping, or non-drinking utility uses.\n"
-            "2. Capture roof rainwater through coarse filtration into sealed storage tanks.\n"
-            "3. Fix leaks early and avoid unnecessary water waste."
-        )
-    return (
-        f"### Step-by-Step Purification & Filtering for **{vol:g} L**:\n"
-        "1. Remove coarse debris and let suspended solids settle.\n"
-        "2. Filter through clean sand and activated carbon media.\n"
-        "3. Disinfect (measured chlorination, boiling, or certified filtration/UV) and verify water quality before use."
+    # Depth/volume heuristic based on visible water area & tonal depth
+    darkness = 1.0 - np.clip(np.mean(brightness[water_mask]) if np.any(water_mask) else np.mean(brightness), 0.0, 1.0)
+    color_spread = float(np.std(arr, axis=2).mean() / 128.0)
+
+    estimated_liters = round(float(np.clip(5.0 + water_coverage * 180.0 + darkness * 120.0, 5.0, 500.0)), 1)
+    contamination_score = round(float(np.clip((darkness * 0.72 + color_spread * 0.28) * 100.0, 2.0, 99.0)), 1)
+
+    if contamination_score >= 65.0:
+        tier = "High"
+        risk_display = "High / Byinshi cyane (High) / Élevé / Juu"
+        microbes = [
+            "Escherichia coli (E. coli)",
+            "Vibrio cholerae",
+            "Salmonella spp.",
+            "Giardia lamblia",
+            "Cryptosporidium parvum",
+            "Organic sludge, grease, heavy suspended solids & domestic/industrial sewage debris",
+        ]
+        steps = [
+            "1. Coarse Screening & Grit Removal: Remove large debris, plastics, sand, and heavy grit first because high solid loads clog downstream units.",
+            "2. Coagulation, Flocculation & Primary Sedimentation: Dose coagulants/flocculants to bind fine suspended particles and sludge so they settle out.",
+            "3. Intensive Biological Aeration: Supply oxygen to drive microbial breakdown of heavy organic waste and ammonia.",
+            "4. Multi-Media & Activated Carbon Filtration: Pass water through gravel, sand, and activated carbon to trap remaining microbes, odor, and chemical residues.",
+            "5. Disinfection & Safety Verification: Disinfect (e.g., chlorination or UV) and test before safe reuse or discharge.",
+        ]
+    elif contamination_score >= 35.0:
+        tier = "Moderate"
+        risk_display = "Moderate / Hagati (Moderate) / Modéré / Wastani"
+        microbes = [
+            "Escherichia coli (E. coli)",
+            "Salmonella spp.",
+            "Giardia lamblia",
+            "Moderate turbidity, suspended organic matter & soap/runoff residues",
+        ]
+        steps = [
+            "1. Pre-Screening & Settling: Clear floating debris and allow moderate suspended solids to settle.",
+            "2. Biological / Biofilm Treatment: Use aerobic/biofilm filtration to reduce organic load and nutrients.",
+            "3. Sand & Activated Carbon Filtration: Filter out fine particles, color, and organic compounds.",
+            "4. Disinfection: Apply controlled disinfection (chlorine/UV/boiling for drinking safety) to neutralize pathogens.",
+        ]
+    else:
+        tier = "Low"
+        risk_display = "Low / Gake (Low) / Faible / Chini"
+        microbes = [
+            "Trace Escherichia coli (E. coli) or environmental coliforms",
+            "Low-level Giardia / Cryptosporidium risk in untreated surface water",
+            "Fine suspended silt or minor dissolved minerals",
+        ]
+        steps = [
+            "1. Fine Straining / Sediment Check: Remove any minor floating particles or light sediment.",
+            "2. Sand / Ceramic / Carbon Polishing: Pass through a clean filter media bed to improve clarity and taste/odor.",
+            "3. Final Disinfection / Boiling (if for drinking): Disinfect or boil to ensure microbiological safety before consumption.",
+        ]
+
+    method_note = (
+        f"Estimated from visible water-frame coverage ({water_coverage * 100:.1f}%) and tonal depth "
+        f"across a normalized 256x256 sample (~{estimated_liters} L indicative volume; image-only estimates are approximate without a physical scale/tank dimension)."
     )
 
+    return {
+        "estimated_liters": estimated_liters,
+        "method_note": method_note,
+        "contamination_score": contamination_score,
+        "tier": tier,
+        "risk_display": risk_display,
+        "microbes": microbes,
+        "steps": steps,
+    }
 
-def authenticate_into_session(acc_name: str, pwd: str) -> tuple[bool, str]:
-    clean = (acc_name or "guest").strip() or "guest"
-    try:
-        res = requests.post(
-            f"{BACKEND_URL}/account/login",
-            json={"account_name": clean, "password": pwd or ""},
-            timeout=15,
+
+def build_filtration_diagram(steps: list[str], tier: str) -> Image.Image:
+    n = len(steps)
+    width = 1100
+    box_h = 68
+    gap = 22
+    top_pad = 65
+    height = top_pad + n * (box_h + gap) + 30
+
+    img = Image.new("RGB", (width, height), (248, 250, 252))
+    draw = ImageDraw.Draw(img)
+
+    header_colors = {
+        "High": (185, 28, 28),
+        "Moderate": (180, 83, 9),
+        "Low": (21, 128, 61),
+    }
+    accent = header_colors.get(tier, (29, 78, 216))
+
+    draw.text((30, 20), f"SewageLens AI — Filtration Sequence ({tier} Contamination)", fill=accent)
+
+    for idx, step_text in enumerate(steps):
+        y0 = top_pad + idx * (box_h + gap)
+        y1 = y0 + box_h
+        x0, x1 = 30, width - 30
+
+        draw.rounded_rectangle([x0, y0, x1, y1], radius=10, fill=(255, 255, 255), outline=accent, width=2)
+        short_label = step_text if len(step_text) <= 115 else step_text[:112] + "..."
+        draw.text((x0 + 16, y0 + 24), short_label, fill=(15, 23, 42))
+
+        if idx < n - 1:
+            mid_x = width // 2
+            arrow_top = y1 + 4
+            arrow_bot = y1 + gap - 4
+            draw.line([(mid_x, arrow_top), (mid_x, arrow_bot)], fill=accent, width=3)
+            draw.polygon([(mid_x - 7, arrow_bot - 6), (mid_x + 7, arrow_bot - 6), (mid_x, arrow_bot + 2)], fill=accent)
+
+    return img
+
+
+def ask_gemini(prompt: str, language: str, context_summary: str) -> str:
+    api_key = st.secrets.get("GEMINI_API_KEY", "")
+    if not api_key:
+        return (
+            "GEMINI_API_KEY ntabwo irashyirwamo muri Streamlit Secrets. "
+            "Shyiramo GEMINI_API_KEY muri Settings -> Secrets kugira ngo ubone ibisubizo bya AI."
         )
-        if res.status_code == 200:
-            acc_data = res.json().get("account", {})
-            analyses = acc_data.get("analyses", [])
-            chats = acc_data.get("chats", [])
-            st.session_state.active_account = acc_data.get("account_name", clean)
-            st.session_state.active_password = pwd or ""
-            st.session_state.analysis_result = analyses[-1] if analyses else None
-            st.session_state.saved_analyses = analyses
-            st.session_state.messages = chats if chats else default_welcome(st.session_state.active_account)
-            return True, f"Account `{st.session_state.active_account}` loaded successfully!"
-        try:
-            detail = res.json().get("detail", res.text)
-        except Exception:
-            detail = res.text
-        return False, detail
-    except requests.exceptions.ConnectionError:
-        return False, "Unable to connect to backend at http://127.0.0.1:8000."
 
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    system_instruction = (
+        f"You are SewageLens AI, a warm, clear, human-like assistant created by {CONTRIBUTORS}. "
+        f"Always reply naturally in {language} (supporting Kinyarwanda, English, Français, and Kiswahili). "
+        f"Understand informal phrasing, typos, or scrambled words gracefully without refusing or lecturing. "
+        f"Answer any question helpfully—whether about water purification, microbes/contaminants, volume estimation, or general topics. "
+        f"Current water analysis context: {context_summary}"
+    )
 
-if "active_account" not in st.session_state:
-    st.session_state.active_account = "guest"
-if "active_password" not in st.session_state:
-    st.session_state.active_password = ""
-if "messages" not in st.session_state:
-    st.session_state.messages = default_welcome(st.session_state.active_account)
-if "analysis_result" not in st.session_state:
-    st.session_state.analysis_result = None
-if "saved_analyses" not in st.session_state:
-    st.session_state.saved_analyses = []
-
-
-def send_chat_message(prompt_text: str, vol_value: float, acc_name: str, pwd_value: str):
-    st.session_state.messages.append({"role": "user", "content": prompt_text})
-
-    latest = st.session_state.analysis_result or {}
     payload = {
-        "question": prompt_text,
-        "account_name": acc_name,
-        "password": pwd_value or "",
-        "volume_liters": latest.get("volume_liters", vol_value),
-        "contamination_level": latest.get("contamination_level"),
-        "brightness": latest.get("brightness"),
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
     }
 
     try:
-        chat_res = requests.post(
-            f"{BACKEND_URL}/chat",
-            json=payload,
-            timeout=30,
-        )
-        if chat_res.status_code == 200:
-            reply_text = chat_res.json().get("reply") or local_water_fallback(prompt_text, vol_value)
-        else:
-            reply_text = local_water_fallback(prompt_text, vol_value)
-    except requests.exceptions.ConnectionError:
-        reply_text = local_water_fallback(prompt_text, vol_value)
+        resp = requests.post(url, json=payload, timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+        candidates = data.get("candidates", [])
+        if candidates:
+            parts = candidates[0].get("content", {}).get("parts", [])
+            texts = [p.get("text", "") for p in parts if "text" in p]
+            if texts:
+                return "\n".join(texts).strip()
+        return "Nta gisubizo cyabonetse ubu. Ongera ugerageze."
+    except Exception as exc:
+        return f"Habaye ikibazo mukuvugana na Gemini API: {exc}"
 
-    st.session_state.messages.append({"role": "assistant", "content": reply_text})
 
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "analysis_result" not in st.session_state:
+    st.session_state.analysis_result = None
 
-st.markdown(
-    f"""
-    <div class="header-box">
-        <div class="header-title">💧 SewageLens AI</div>
-        <div class="header-sub">Arbitrary Water Volume Analysis, End-to-End Filtering Steps, Safe Water Storage &amp; Password-Protected Accounts &bull; Co-developed by <strong>{CREATORS_NAME}</strong></div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-acc_col1, acc_col2, acc_col3 = st.columns([1.6, 1.4, 1])
-with acc_col1:
-    account_input = st.text_input(
-        "👤 Account Name",
-        value=st.session_state.active_account,
-        placeholder="e.g., rwema_jackson",
+with st.sidebar:
+    lang = st.selectbox(
+        "Language / Ururimi / Langue / Lugha",
+        ["Kinyarwanda", "English", "Français", "Kiswahili"],
     )
-with acc_col2:
-    password_input = st.text_input(
-        "🔒 Password",
-        value=st.session_state.active_password,
-        type="password",
-        placeholder="Enter account password",
-    )
-with acc_col3:
-    st.write("")
-    st.write("")
-    if st.button("🔐 Login / Save Account", use_container_width=True):
-        ok, msg = authenticate_into_session(account_input, password_input)
-        if ok:
-            st.success(msg)
-            st.rerun()
-        else:
-            st.error(msg)
+    t = TRANSLATIONS[lang]
+    st.markdown("---")
+    st.caption(t["team_label"])
+    st.write(CONTRIBUTORS)
+    st.markdown("---")
+    if st.button(t["new_chat"], width="stretch"):
+        st.session_state.messages = []
+        st.rerun()
 
-current_account = (account_input or st.session_state.active_account or "guest").strip() or "guest"
-current_password = password_input if password_input != "" else st.session_state.active_password
+t = TRANSLATIONS[lang]
+st.title(f"💧 {t['title']}")
+st.write(t["subtitle"])
 
-left_col, right_col = st.columns([1, 1.7], gap="large")
+left_col, right_col = st.columns([1.1, 1.1])
 
 with left_col:
-    st.markdown("### 🧪 Water Contamination Analysis")
-
-    volume_liters = st.number_input(
-        "Water Volume (Liters — any volume)",
-        min_value=0.1,
-        value=float(
-            st.session_state.analysis_result["volume_liters"]
-            if st.session_state.analysis_result
-            else 50.0
-        ),
-        step=10.0,
-    )
-
-    uploaded_file = st.file_uploader(
-        "Upload Water Image (JPG / PNG)",
-        type=["jpg", "jpeg", "png"],
-    )
-
-    if uploaded_file is not None:
-        st.image(uploaded_file, caption="Uploaded Water Sample", use_container_width=True)
-
-    if st.button("Analyze Water", type="primary", use_container_width=True):
+    uploaded_file = st.file_uploader(t["upload_label"], type=["jpg", "jpeg", "png"])
+    if st.button(t["analyze_btn"], type="primary"):
         if uploaded_file is None:
-            st.warning("Please upload a water image first.")
+            st.warning(t["no_image"])
         else:
-            with st.spinner("Analyzing water image and preparing filtering steps..."):
-                try:
-                    files = {
-                        "file": (
-                            uploaded_file.name,
-                            uploaded_file.getvalue(),
-                            uploaded_file.type or "image/jpeg",
-                        )
-                    }
-                    data = {
-                        "volume_liters": volume_liters,
-                        "account_name": current_account,
-                        "password": current_password,
-                    }
+            img = Image.open(io.BytesIO(uploaded_file.getvalue()))
+            metrics = estimate_water_metrics(img)
+            diagram = build_filtration_diagram(metrics["steps"], metrics["tier"])
+            st.session_state.analysis_result = {
+                "filename": uploaded_file.name,
+                "image": img,
+                "metrics": metrics,
+                "diagram": diagram,
+            }
 
-                    response = requests.post(
-                        f"{BACKEND_URL}/analyze",
-                        data=data,
-                        files=files,
-                        timeout=30,
-                    )
+    res = st.session_state.analysis_result
+    if res is not None:
+        st.image(res["image"], caption=res["filename"], width="stretch")
+        m = res["metrics"]
 
-                    if response.status_code == 200:
-                        res = response.json()
-                        st.session_state.active_account = current_account
-                        st.session_state.active_password = current_password
-                        st.session_state.analysis_result = res
-                        st.session_state.saved_analyses.append(res)
-                        steps_text = res.get("filtering_steps") or ""
-                        if steps_text:
-                            st.session_state.messages.append(
-                                {"role": "assistant", "content": steps_text}
-                            )
-                        st.success(
-                            f"Analysis completed and saved under `{current_account}`!"
-                        )
-                    else:
-                        try:
-                            detail = response.json().get("detail", response.text)
-                        except Exception:
-                            detail = response.text
-                        st.error(f"Error ({response.status_code}): {detail}")
-                except requests.exceptions.ConnectionError:
-                    st.error(
-                        "Unable to connect to backend at http://127.0.0.1:8000."
-                    )
+        st.subheader(t["vol_header"])
+        st.metric(t["est_vol"], f"~{m['estimated_liters']} L")
+        st.caption(f"{t['vol_method']}: {m['method_note']}")
 
-    if st.session_state.analysis_result:
-        res = st.session_state.analysis_result
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-label">Contamination Level</div>
-                <div class="metric-value">{str(res["contamination_level"]).upper()}</div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-label">Volume &amp; Brightness</div>
-                <div class="metric-value">{res["volume_liters"]:g} L &bull; {res["brightness"]}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        st.info(res["recommendation"])
+        st.subheader(t["contam_header"])
+        st.metric(t["risk_label"], f"{m['risk_display']} ({m['contamination_score']}/100)")
+        st.write(f"**{t['microbes_label']}:**")
+        for item in m["microbes"]:
+            st.write(f"- {item}")
 
-        if res.get("filtering_steps"):
-            with st.expander("📋 Complete End-to-End Filtering Steps", expanded=True):
-                st.markdown(res["filtering_steps"])
+        st.subheader(t["diagram_header"])
+        st.image(res["diagram"], caption=t["diagram_caption"], width="stretch")
 
-    if st.session_state.get("saved_analyses"):
-        with st.expander(
-            f"🗂️ Saved History for `{st.session_state.active_account}` ({len(st.session_state.saved_analyses)})"
-        ):
-            for item in reversed(st.session_state.saved_analyses[-5:]):
-                st.caption(
-                    f"• {item.get('timestamp', '')} — {item.get('volume_liters', 0):g} L | "
-                    f"Level: {str(item.get('contamination_level', '')).upper()} | "
-                    f"Brightness: {item.get('brightness', '')}"
-                )
+        st.subheader(t["steps_header"])
+        for step in m["steps"]:
+            st.write(step)
 
 with right_col:
-    st.markdown("### 🤖 SewageLens AI Assistant")
-
-    q_col1, q_col2 = st.columns(2)
-    with q_col1:
-        if st.button("📋 Filtering Steps", use_container_width=True):
-            send_chat_message(
-                "Give me complete step-by-step filtering and purification steps for this water.",
-                volume_liters,
-                st.session_state.active_account,
-                st.session_state.active_password,
-            )
-            st.rerun()
-        if st.button("🪣 Safe Water Storage", use_container_width=True):
-            send_chat_message(
-                "How should I store treated water safely to prevent contamination?",
-                volume_liters,
-                st.session_state.active_account,
-                st.session_state.active_password,
-            )
-            st.rerun()
-    with q_col2:
-        if st.button("🌱 Reuse & Irrigation", use_container_width=True):
-            send_chat_message(
-                "How can this water be reused for agriculture, irrigation, or rainwater conservation?",
-                volume_liters,
-                st.session_state.active_account,
-                st.session_state.active_password,
-            )
-            st.rerun()
-        if st.button("👥 Project Creators", use_container_width=True):
-            send_chat_message(
-                "Who co-developed SewageLens AI?",
-                volume_liters,
-                st.session_state.active_account,
-                st.session_state.active_password,
-            )
-            st.rerun()
-
+    st.subheader(t["chat_header"])
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
+            st.write(msg["content"])
 
-    if user_prompt := st.chat_input("Ask SewageLens AI about filtering, water storage, reuse, or health safety..."):
-        send_chat_message(
-            user_prompt,
-            volume_liters,
-            st.session_state.active_account,
-            st.session_state.active_password,
-        )
-        st.rerun()
+    user_prompt = st.chat_input(t["chat_placeholder"])
+    if user_prompt:
+        st.session_state.messages.append({"role": "user", "content": user_prompt})
+        with st.chat_message("user"):
+            st.write(user_prompt)
+
+        if st.session_state.analysis_result is not None:
+            m = st.session_state.analysis_result["metrics"]
+            ctx = (
+                f"File={st.session_state.analysis_result['filename']}, "
+                f"EstimatedVolume={m['estimated_liters']}L, "
+                f"Score={m['contamination_score']}/100, Tier={m['tier']}, "
+                f"Microbes={', '.join(m['microbes'])}"
+            )
+        else:
+            ctx = "No water image analyzed yet."
+
+        reply = ask_gemini(user_prompt, lang, ctx)
+        st.session_state.messages.append({"role": "assistant", "content": reply})
+        with st.chat_message("assistant"):
+            st.write(reply)
